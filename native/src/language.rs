@@ -1,4 +1,12 @@
-//! Source-level interpreter for AXIOM's neuroscience statements.
+//! S
+    #[test]
+    fn rejects_non_finite_plain_number_results() {
+        let vars = HashMap::new();
+        let error = eval_atom("1e308 * 1e308", &vars, 7).unwrap_err();
+        assert_eq!(error.line, 7);
+        assert!(error.message.contains("non-finite"));
+    }
+ource-level interpreter for AXIOM's neuroscience statements.
 //! This module deliberately implements the documented prototype syntax without
 //! delegating execution to Python.
 
@@ -120,11 +128,23 @@ impl<'a> ExpressionParser<'a> {
             if !implicit_unit { self.advance(); }
             let rhs = self.expression(right_bp)?;
             lhs = match (lhs, rhs) {
-                (Value::Number(a), Value::Number(b)) => Value::Number(match op {
-                    '+' => a+b, '-' => a-b, '*' => a*b, '/' if b != 0.0 => a/b,
-                    '/' => return Err(RuntimeError::new(self.line, "division by zero")),
-                    _ => unreachable!(),
-                }),
+                (Value::Number(a), Value::Number(b)) => {
+                    let result = match op {
+                        '+' => a + b,
+                        '-' => a - b,
+                        '*' => a * b,
+                        '/' if b != 0.0 => a / b,
+                        '/' => return Err(RuntimeError::new(self.line, "division by zero")),
+                        _ => unreachable!(),
+                    };
+                    if !result.is_finite() {
+                        return Err(RuntimeError::new(
+                            self.line,
+                            "arithmetic produced a non-finite number",
+                        ));
+                    }
+                    Value::Number(result)
+                },
                 (Value::Quantity(a), Value::Quantity(b)) => {
                     let q = match op { '+' => a.add(b), '-' => a.sub(b), '*' => a.mul(b), '/' => a.div(b), _ => unreachable!() }
                         .map_err(|e| RuntimeError::new(self.line, e.to_string()))?;
