@@ -3,6 +3,8 @@ name: Native AXIOM
 on:
   push:
     paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "native/**"
       - "examples/**"
       - ".github/workflows/native.yml"
@@ -20,19 +22,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Run native compiler tests
-        working-directory: native
-        run: cargo test --locked
+        run: cargo test --locked --workspace
       - name: Build release executable
         working-directory: native
-        run: cargo build --release --locked
+        run: cargo build --release --locked --workspace
       - name: Exercise CLI and original neuroscience examples
         working-directory: native
         run: |
-          cargo run --locked -- --version
-          cargo run --locked -- --help
-          cargo run --locked -- check examples/hello.ax
-          cargo run --locked -- run examples/hello.ax
-          cargo run --locked -- check ../examples/first_neuron.ax
-          cargo run --locked -- run ../examples/first_neuron.ax
-          cargo run --locked -- check ../examples/pulse_train_neuron.ax
-          cargo run --locked -- run ../examples/pulse_train_neuron.ax
+          cargo run --locked -p axiom -- --version
+          cargo run --locked -p axiom -- --help
+          cargo run --locked -p axiom -- check native/examples/hello.ax
+          cargo run --locked -p axiom -- run native/examples/hello.ax
+          cargo run --locked -p axiom -- check examples/first_neuron.ax
+          cargo run --locked -p axiom -- run examples/first_neuron.ax
+          cargo run --locked -p axiom -- check examples/pulse_train_neuron.ax
+          cargo run --locked -p axiom -- run examples/pulse_train_neuron.ax
