@@ -39,6 +39,16 @@ fn expression_tokens(source: &str, line: usize) -> Result<Vec<ExprToken>, Runtim
         if ch.is_ascii_digit() || (ch == '.' && i + 1 < chars.len() && chars[i+1].is_ascii_digit()) {
             let begin = i; i += 1;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') { i += 1; }
+            // Accept scientific notation (for example, 1e308 and 2.5E-4).
+            if i < chars.len() && (chars[i] == 'e' || chars[i] == 'E') {
+                i += 1;
+                if i < chars.len() && (chars[i] == '+' || chars[i] == '-') { i += 1; }
+                let exponent_start = i;
+                while i < chars.len() && chars[i].is_ascii_digit() { i += 1; }
+                if exponent_start == i {
+                    return Err(RuntimeError::new(line, "invalid scientific-notation exponent"));
+                }
+            }
             let raw: String = chars[begin..i].iter().collect();
             let n = raw.parse::<f64>().map_err(|_| RuntimeError::new(line, format!("invalid number '{raw}'")))?;
             if !n.is_finite() { return Err(RuntimeError::new(line, "numeric literals must be finite")); }
