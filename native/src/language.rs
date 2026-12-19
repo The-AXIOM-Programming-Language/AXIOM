@@ -1,12 +1,4 @@
-//! S
-    #[test]
-    fn rejects_non_finite_plain_number_results() {
-        let vars = HashMap::new();
-        let error = eval_atom("1e308 * 1e308", &vars, 7).unwrap_err();
-        assert_eq!(error.line, 7);
-        assert!(error.message.contains("non-finite"));
-    }
-ource-level interpreter for AXIOM's neuroscience statements.
+//! Source-level interpreter for AXIOM's neuroscience statements.
 //! This module deliberately implements the documented prototype syntax without
 //! delegating execution to Python.
 
@@ -421,5 +413,14 @@ mod expression_tests {
         let vars = HashMap::new();
         let value = eval_atom("20 ms * 2 + 5 ms", &vars, 1).unwrap();
         match value { Value::Quantity(q) => assert_eq!(q.magnitude, 45.0), _ => panic!("expected quantity") }
+    }
+
+
+    #[test]
+    fn rejects_non_finite_plain_number_results() {
+        let vars = HashMap::new();
+        let error = eval_atom("1e308 * 1e308", &vars, 7).unwrap_err();
+        assert_eq!(error.line, 7);
+        assert!(error.message.contains("non-finite"));
     }
 }
