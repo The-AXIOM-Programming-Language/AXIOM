@@ -39,6 +39,16 @@ fn expression_tokens(source: &str, line: usize) -> Result<Vec<ExprToken>, Runtim
         if ch.is_ascii_digit() || (ch == '.' && i + 1 < chars.len() && chars[i+1].is_ascii_digit()) {
             let begin = i; i += 1;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') { i += 1; }
+            // Accept scientific notation (for example, 1e308 and 2.5E-4).
+            if i < chars.len() && (chars[i] == 'e' || chars[i] == 'E') {
+                i += 1;
+                if i < chars.len() && (chars[i] == '+' || chars[i] == '-') { i += 1; }
+                let exponent_start = i;
+                while i < chars.len() && chars[i].is_ascii_digit() { i += 1; }
+                if exponent_start == i {
+                    return Err(RuntimeError::new(line, "invalid scientific-notation exponent"));
+                }
+            }
             let raw: String = chars[begin..i].iter().collect();
             let n = raw.parse::<f64>().map_err(|_| RuntimeError::new(line, format!("invalid number '{raw}'")))?;
             if !n.is_finite() { return Err(RuntimeError::new(line, "numeric literals must be finite")); }
@@ -120,11 +130,23 @@ impl<'a> ExpressionParser<'a> {
             if !implicit_unit { self.advance(); }
             let rhs = self.expression(right_bp)?;
             lhs = match (lhs, rhs) {
-                (Value::Number(a), Value::Number(b)) => Value::Number(match op {
-                    '+' => a+b, '-' => a-b, '*' => a*b, '/' if b != 0.0 => a/b,
-                    '/' => return Err(RuntimeError::new(self.line, "division by zero")),
-                    _ => unreachable!(),
-                }),
+                (Value::Number(a), Value::Number(b)) => {
+                    let result = match op {
+                        '+' => a + b,
+                        '-' => a - b,
+                        '*' => a * b,
+                        '/' if b != 0.0 => a / b,
+                        '/' => return Err(RuntimeError::new(self.line, "division by zero")),
+                        _ => unreachable!(),
+                    };
+                    if !result.is_finite() {
+                        return Err(RuntimeError::new(
+                            self.line,
+                            "arithmetic produced a non-finite number",
+                        ));
+                    }
+                    Value::Number(result)
+                },
                 (Value::Quantity(a), Value::Quantity(b)) => {
                     let q = match op { '+' => a.add(b), '-' => a.sub(b), '*' => a.mul(b), '/' => a.div(b), _ => unreachable!() }
                         .map_err(|e| RuntimeError::new(self.line, e.to_string()))?;
@@ -401,5 +423,14 @@ mod expression_tests {
         let vars = HashMap::new();
         let value = eval_atom("20 ms * 2 + 5 ms", &vars, 1).unwrap();
         match value { Value::Quantity(q) => assert_eq!(q.magnitude, 45.0), _ => panic!("expected quantity") }
+    }
+
+
+    #[test]
+    fn rejects_non_finite_plain_number_results() {
+        let vars = HashMap::new();
+        let error = eval_atom("1e308 * 1e308", &vars, 7).unwrap_err();
+        assert_eq!(error.line, 7);
+        assert!(error.message.contains("non-finite"));
     }
 }
